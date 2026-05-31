@@ -179,12 +179,13 @@ function lp_actions.open_repo_url(prompt_bufnr)
   end
 
   if open_url_cmd == "" then
-    if vim.fn.executable("xdg-open") == 1 then
+    -- Explicitly intercept Windows systems first
+    if vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1 then
+      open_url_cmd = "start"
+    elseif vim.fn.executable("xdg-open") == 1 then
       open_url_cmd = "xdg-open"
     elseif vim.fn.executable("open") == 1 then
       open_url_cmd = "open"
-    elseif vim.fn.executable("start") == 1 then
-      open_url_cmd = "start"
     elseif vim.fn.executable("wslview") == 1 then
       open_url_cmd = "wslview"
     else
@@ -199,7 +200,14 @@ function lp_actions.open_repo_url(prompt_bufnr)
   end
 
   actions.close(prompt_bufnr)
-  local cmd_output = vim.fn.jobstart({ open_url_cmd, entry.repo_url }, { detach = true })
+  local job_args
+  if open_url_cmd == "start" then
+    job_args = { "cmd.exe", "/c", "start", "", entry.repo_url }
+  else
+    job_args = { open_url_cmd, entry.repo_url }
+  end
+
+  local cmd_output = vim.fn.jobstart(job_args, { detach = true })
   if cmd_output <= 0 then
     local msg = string.format("Error opening '%s' with '%s'.", entry.repo_url, open_url_cmd)
     vim.notify(msg, vim.log.levels.ERROR, { title = "Telescope Lazy Plugins" })
