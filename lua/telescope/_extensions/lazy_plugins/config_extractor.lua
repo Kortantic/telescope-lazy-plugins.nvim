@@ -70,15 +70,14 @@ end
 ---@param tab_title string Tab title
 ---@param content string[] String lines to fill the window
 function PluginSpecExtractor.create_newtab(tab_title, content)
-  vim.cmd("tabnew")
+  vim.cmd.tabnew()
   local bufnr = vim.api.nvim_get_current_buf()
-  vim.api.nvim_buf_set_keymap(
-    bufnr,
-    "n",
-    "q",
-    "<Cmd>bdelete!|tabclose<CR>",
-    { noremap = true, silent = true, desc = "Telescope Lazy Plugins: Close config tab" }
-  )
+  vim.keymap.set("n", "q", "<CMD>bdelete!|tabclose<CR>", {
+    noremap = true,
+    silent = true,
+    desc = "Telescope Lazy Plugins: Close config tab",
+    buffer = bufnr,
+  })
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, content)
   vim.api.nvim_buf_set_name(bufnr, tab_title)
   vim.api.nvim_set_option_value("filetype", "lua", { buf = bufnr })
@@ -91,7 +90,7 @@ end
 ---@return string[] -- A list of formatted lines
 function PluginSpecExtractor.generate_plugin_opts_buf_content(plugin_opts, entry)
   local content = vim.split(vim.inspect(plugin_opts), "\n")
-  content[1] = "return " .. content[1]
+  content[1] = ("return %s"):format(content[1])
 
   local pattern = "<function (%d)>"
   local new_string = "function() end, -- <function #%1>"
@@ -101,7 +100,7 @@ function PluginSpecExtractor.generate_plugin_opts_buf_content(plugin_opts, entry
   local comment = "-- %s options passed into `<plugin_module>.setup(opts)` by lazy.nvim"
   local info = "-- (Use `q` for close)"
   table.insert(content, 1, info)
-  table.insert(content, 1, string.format(comment, entry.full_name))
+  table.insert(content, 1, comment:format(entry.full_name))
 
   return content
 end
@@ -122,7 +121,7 @@ function PluginSpecExtractor.get_used_plugin_options(entry)
   local plugin = vim.tbl_get(require("lazy.core.config").plugins, entry.name)
   local plugin_opts = require("lazy.core.plugin").values(plugin, "opts", false)
 
-  local title = entry.name .. " opts"
+  local title = ("%s opts"):format(entry.name)
   local content = PluginSpecExtractor.generate_plugin_opts_buf_content(plugin_opts, entry)
 
   return title, content
@@ -137,16 +136,17 @@ end
 function PluginSpecExtractor.open_config_from_lazy_nvim(close_picker_fn, entry, opts)
   local title, content = PluginSpecExtractor.get_used_plugin_options(entry)
   if not title or not content then
-    vim.notify(string.format("Not enabled plugin %s", entry.name), vim.log.levels.WARN)
+    vim.notify(("Disabled plugin %s"):format(entry.name), vim.log.levels.WARN)
     return
   end
 
   close_picker_fn()
   if vim.tbl_get(opts, "opts_viewer") == "tab" then
     PluginSpecExtractor.create_newtab(title, content)
-  else
-    PluginSpecExtractor.create_floating_window(title, content)
+    return
   end
+
+  PluginSpecExtractor.create_floating_window(title, content)
 end
 
 return PluginSpecExtractor
